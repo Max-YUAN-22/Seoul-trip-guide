@@ -57,8 +57,15 @@ const base='https://english.visitkorea.or.kr/svc/contents/contentsView.do?vconts
 const map=L.map('atlasMap',{scrollWheelZoom:false,zoomSnap:.25,maxZoom:19,minZoom:5}).setView([37.568,126.985],13);
 map.createPane('land').style.zIndex=180;
 L.geoJSON(coastline,{pane:'land',interactive:false,style:{color:'#a4bdb4',weight:1,fillColor:'#eef0db',fillOpacity:1}}).addTo(map);
-const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+map.createPane('localStreets').style.zIndex=185;
+const offlineRoads=L.geoJSON(seoulStreets,{pane:'localStreets',renderer:L.canvas({pane:'localStreets'}),interactive:false,style:f=>{
+ const t=f.properties.t;return {weight:t==='transportation'?1.2:0,color:'#c3ac87',fillColor:t==='water'?'#aad4e6':'#d9e6c9',fillOpacity:t==='transportation'?0:1};
+}});
+function updateOffline(){if(map.getZoom()>=9&&map.getBounds().intersects([[37.40,126.70],[37.72,127.20]]))offlineRoads.addTo(map);else offlineRoads.remove();}
+map.on('moveend',updateOffline);updateOffline();
+const tiles=new ChineseStreetLayer({maxNativeZoom:14,maxZoom:19,attribution:OSM_ATTR,updateWhenIdle:true,keepBuffer:1}).addTo(map);
 tiles.on('tileerror',()=>$('tilehint').hidden=false);tiles.on('tileload',()=>$('tilehint').hidden=true);
+labelKorea(map);
 L.control.scale({imperial:false}).addTo(map);
 const markers=L.layerGroup().addTo(map),routes=L.layerGroup().addTo(map);
 function fit(){
@@ -66,7 +73,7 @@ function fit(){
  if(bounds.isValid())map.fitBounds(bounds,{padding:[42,42],maxZoom:visible.length===1?15:14,animate:false});
 }
 function drawPins(){
- markers.clearLayers();const groups=[];
+ markers.clearLayers();const groups=[];const named=[];
  for(const p of visible){
   const xy=map.latLngToLayerPoint([p.lat,p.lon]);
   const bucket=groups.find(g=>g.xy.distanceTo(xy)<38&&map.getZoom()<16);
@@ -78,7 +85,11 @@ function drawPins(){
   const html=group?'<div class="cluster">'+g.items.length+'</div>':'<div class="dot" style="--pin:'+colors[p.type]+'"><i>'+symbol+'</i></div>';
   const name=group?g.items.map(title).join('、'):title(p);
   const m=L.marker([p.lat,p.lon],{icon:L.divIcon({html,className:'poi-icon',iconSize:group?[37,37]:[30,30],iconAnchor:group?[18,18]:[15,21]}),title:name,alt:name}).addTo(markers);
-  m.bindTooltip(escapeHtml(group?g.items.length+' 个地点':title(p)),{direction:'top',offset:[0,-15],permanent:!group&&visible.length<=5});
+  const shortName=title(p).split(' · ')[0];
+  const pixel=map.latLngToContainerPoint([p.lat,p.lon]), labelWidth=Math.min(170,shortName.length*14+12);
+  const show=!named.some(n=>Math.abs(pixel.y-n.y)<29&&Math.abs(pixel.x-n.x)<(labelWidth+n.w)/2+8);
+  if(show)named.push({x:pixel.x,y:pixel.y,w:labelWidth});
+  m.bindTooltip(escapeHtml(shortName+(group?'等':'')),{direction:'top',offset:[0,-13],permanent:show});
   m.on('click',()=>{if(group){map.fitBounds(L.latLngBounds(g.items.map(v=>[v.lat,v.lon])),{padding:[60,60],maxZoom:17});}else focusPoint(p,false);});
  }
 }
@@ -133,8 +144,8 @@ region.onchange=()=>{day.value='';render();};
 day.onchange=()=>{if(day.value!==''){region.value='首尔';category='全部';query.value='';}render();};
 query.oninput=render;$('reset').onclick=fit;
 const metro=L.map('metroMap',{crs:L.CRS.Simple,zoomSnap:.1,minZoom:-5,maxZoom:1,scrollWheelZoom:false,attributionControl:false});
-const imageBounds=[[0,0],[3400,3400]];
-L.imageOverlay('seoul-metro.webp',imageBounds,{alt:'首尔都市圈地铁全线图，首尔市政府'}).addTo(metro);
+const imageBounds=[[0,0],[2569,2655]];
+L.imageOverlay('metro-zh.webp',imageBounds,{alt:'首尔都市圈中文地铁线路图，首尔市政府'}).addTo(metro);
 const fitMetro=()=>metro.fitBounds(imageBounds,{animate:false});
 $('railFit').onclick=fitMetro;
 function expand(id,target,reset,label){
