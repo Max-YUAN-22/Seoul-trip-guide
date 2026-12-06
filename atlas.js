@@ -57,7 +57,7 @@ const base='https://english.visitkorea.or.kr/svc/contents/contentsView.do?vconts
 const map=L.map('atlasMap',{scrollWheelZoom:false,zoomSnap:.25,maxZoom:19,minZoom:5}).setView([37.568,126.985],13);
 map.createPane('land').style.zIndex=180;
 L.geoJSON(coastline,{pane:'land',interactive:false,style:{color:'#a4bdb4',weight:1,fillColor:'#eef0db',fillOpacity:1}}).addTo(map);
-const tiles=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
 tiles.on('tileerror',()=>$('tilehint').hidden=false);tiles.on('tileload',()=>$('tilehint').hidden=true);
 L.control.scale({imperial:false}).addTo(map);
 const markers=L.layerGroup().addTo(map),routes=L.layerGroup().addTo(map);
